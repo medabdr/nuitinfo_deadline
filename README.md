@@ -1,173 +1,127 @@
-# Nuit d'Info
+# Nuit d'Info — Plateforme Complète d'Authentification Sécurisée
 
-Ce dépôt contient une application complète composée de :
-
-- **Backend** — API Java / Spring Boot 4 (Maven, base H2 embarquée)
-- **Frontend** — Interface React 19 avec Vite 8
+Application complète intégrant une authentification moderne basée sur **Spring Security**, **JWT (Access & Refresh Tokens)**, **BCrypt**, **Bean Validation**, **PostgreSQL** et **React (Context API + Protected Routes)**.
 
 ---
 
-## Prérequis
+## 🏛️ Architecture Technique
 
-| Outil | Version minimum | Remarque |
-|-------|-----------------|----------|
-| **JDK** | 17+ (configuré sur 25 par défaut) | Nécessaire pour le backend. Vérifiez avec `java -version`. |
-| **Node.js** | 18+ | Nécessaire pour le frontend. Vérifiez avec `node -v`. |
-| **npm** | 9+ | Installé avec Node.js. Vérifiez avec `npm -v`. |
+### Backend (Spring Boot 4.2 / Java 25)
 
-> **Note :** Maven n'a pas besoin d'être installé : le projet inclut le **Maven Wrapper** (`mvnw` / `mvnw.cmd`).
+```
+backend/src/main/java/backend/
+├── auth/
+│   ├── AuthController.java          # Endpoints /api/auth (register, login, refresh-token, logout)
+│   ├── AuthService.java             # Logique métier d'authentification et émission des tokens
+│   ├── AuthResponse.java            # DTO contenant accessToken, refreshToken, profil utilisateur
+│   ├── LoginRequest.java            # DTO validé (@NotBlank, @Email)
+│   ├── RegisterRequest.java         # DTO validé (@NotBlank, @Email, @Size)
+│   ├── RefreshToken.java            # Entité JPA persistée dans PostgreSQL
+│   ├── RefreshTokenRepository.java  # Requêtes sur les refresh tokens
+│   ├── RefreshTokenRequest.java     # DTO pour le renouvellement de token
+│   ├── RefreshTokenService.java     # Gestion du cycle de vie et expiration des refresh tokens
+│   └── TokenRefreshResponse.java    # DTO de retour après rafraîchissement
+│
+├── config/
+│   ├── CorsConfig.java              # Configuration CORS (http://localhost:5173)
+│   ├── GlobalExceptionHandler.java  # Capture centralisée des erreurs de validation et d'auth
+│   ├── JwtAuthenticationFilter.java # Filtre OncePerRequest pour extraire et valider le JWT
+│   ├── JwtService.java              # Signature HMAC-SHA256, génération et validation des JWT
+│   └── SecurityConfig.java          # Configuration Spring Security sans état (Stateless)
+│
+├── user/
+│   ├── Role.java                    # Enum des rôles (USER, ADMIN)
+│   ├── User.java                    # Entité JPA implémentant UserDetails
+│   ├── UserController.java          # Endpoint protégé /api/user/me
+│   ├── UserRepository.java          # Requêtes JPA (findByEmail, existsByEmail)
+│   └── UserService.java             # Implémente UserDetailsService
+│
+└── BackendApplication.java
+```
+
+### Frontend (React 19 / Vite 8)
+
+```
+frontend/src/
+├── api/
+│   └── authService.js      # Appels fetch (login, register, refresh-token, logout, user/me)
+│
+├── context/
+│   └── AuthContext.jsx     # Context API globale (user, tokens, login, logout, refreshAuto)
+│
+├── components/
+│   ├── ProtectedRoute.jsx  # Garde de route (redirige vers /login si non authentifié)
+│   ├── LoginForm.jsx       # Formulaire de login avec retour d'erreurs en direct
+│   └── RegisterForm.jsx    # Formulaire d'inscription avec validation client & serveur
+│
+├── pages/
+│   ├── LoginPage.jsx       # Page de connexion
+│   ├── RegisterPage.jsx    # Page d'inscription
+│   └── DashboardPage.jsx   # Espace protégé avec profil, test API sécurisé et refresh token
+│
+├── router/
+│   └── AppRouter.jsx       # Définition des routes et intégration du AuthProvider
+│
+├── auth.css                # Styles complets pour l'authentification et le Dashboard
+└── main.jsx
+```
 
 ---
 
-## Structure du projet
+## 🐘 Configuration PostgreSQL
 
-```
-nuitinfo_deadline/
-├── backend/            # API Spring Boot
-│   ├── src/
-│   ├── pom.xml         # Configuration Maven
-│   ├── mvnw            # Maven Wrapper (Linux/macOS)
-│   └── mvnw.cmd        # Maven Wrapper (Windows)
-├── frontend/           # Application React + Vite
-│   ├── src/
-│   ├── public/
-│   ├── package.json
-│   └── vite.config.js
-└── README.md
-```
+1. Assurez-vous que PostgreSQL est démarré et que la base de données existe :
+   ```powershell
+   createdb nuitinfo
+   ```
+2. Par défaut, la configuration dans `backend/src/main/resources/application.properties` est :
+   ```properties
+   spring.datasource.url=jdbc:postgresql://localhost:5432/nuitinfo
+   spring.datasource.username=${SPRING_DATASOURCE_USERNAME:postgres}
+   spring.datasource.password=${SPRING_DATASOURCE_PASSWORD:postgres}
+   ```
+   > Vous pouvez modifier les valeurs dans `application.properties` ou définir les variables d'environnement `SPRING_DATASOURCE_USERNAME` et `SPRING_DATASOURCE_PASSWORD`.
 
 ---
 
-## 🚀 Lancer le Backend
+## 🚀 Démarrer l'Application
 
-### 1. Vérifier Java
+### 1. Démarrer le Backend (Spring Boot)
 
-```shell
-java -version
-```
-
-Assurez-vous que la version affichée correspond à la propriété `<java.version>` dans `backend/pom.xml` (par défaut **Java 25**).
-
-### 2. Utiliser une autre version du JDK (optionnel)
-
-1. Ouvrez `backend/pom.xml`.
-2. Modifiez `<java.version>25</java.version>` par la version souhaitée (ex. `21`).
-3. Vérifiez que `java -version` affiche bien cette version.
-
-> La version choisie doit être **Java 17 ou supérieur** (exigence Spring Boot 4).
-
-### 3. Démarrer le serveur backend
-
-Depuis **la racine du dépôt** :
-
-**Windows (PowerShell ou CMD)**
+Depuis la racine du projet :
 
 ```powershell
 .\backend\mvnw.cmd -f backend\pom.xml spring-boot:run
 ```
 
-**macOS / Linux**
+Le serveur écoute sur **http://localhost:8080**.
 
-```shell
-./backend/mvnw -f backend/pom.xml spring-boot:run
-```
+> 💡 **Si le port 8080 est déjà occupé** : fermez le processus qui l'utilise ou modifiez le port dans `application.properties` (`server.port=8081`).
 
-Au premier lancement, Maven Wrapper télécharge sa distribution Maven puis les dépendances du projet. Une fois le serveur démarré, ouvrez :
+### 2. Démarrer le Frontend (React + Vite)
 
-👉 **http://localhost:8080/** — le backend répond `Hello Nuit d'Info`.
-
-Arrêtez le serveur avec `Ctrl+C`.
-
-### 4. Compiler et tester le backend
-
-**Windows**
+Dans un **deuxième terminal** :
 
 ```powershell
-.\backend\mvnw.cmd -f backend\pom.xml test
-```
-
-**macOS / Linux**
-
-```shell
-./backend/mvnw -f backend/pom.xml test
-```
-
-Pour générer le JAR exécutable, remplacez `test` par `package`. Le fichier se trouvera dans `backend/target/`.
-
----
-
-## 🎨 Lancer le Frontend
-
-### 1. Installer les dépendances
-
-Depuis **la racine du dépôt** :
-
-```shell
 cd frontend
-npm install
-```
-
-Cette commande télécharge toutes les dépendances listées dans `package.json` dans le dossier `node_modules/`.
-
-### 2. Démarrer le serveur de développement
-
-```shell
 npm run dev
 ```
 
-Le serveur Vite démarre et affiche l'URL dans le terminal, par défaut :
-
-👉 **http://localhost:5173/**
-
-Le **Hot Module Replacement (HMR)** est actif : chaque modification d'un fichier source se reflète instantanément dans le navigateur.
-
-Arrêtez le serveur avec `Ctrl+C`.
-
-### 3. Construire pour la production (optionnel)
-
-```shell
-npm run build
-```
-
-Les fichiers optimisés sont générés dans `frontend/dist/`.
-
-Pour prévisualiser le build de production :
-
-```shell
-npm run preview
-```
-
-### 4. Lancer le linter (optionnel)
-
-```shell
-npm run lint
-```
+L'application s'ouvre sur **http://localhost:5173**.
 
 ---
 
-## ⚡ Lancer Backend + Frontend ensemble
+## 🔒 Fonctionnalités Implémentées
 
-Pour que l'application complète fonctionne, les **deux serveurs** doivent tourner en même temps, chacun dans son propre terminal :
-
-| Terminal | Commande | URL |
-|----------|----------|-----|
-| **Terminal 1** — Backend | `.\backend\mvnw.cmd -f backend\pom.xml spring-boot:run` | http://localhost:8080 |
-| **Terminal 2** — Frontend | `cd frontend && npm run dev` | http://localhost:5173 |
-
-1. Ouvrez un **premier terminal** et lancez le backend.
-2. Ouvrez un **second terminal** et lancez le frontend.
-3. Accédez à **http://localhost:5173** dans votre navigateur.
-
----
-
-## 🔧 Dépannage
-
-| Problème | Solution |
-|----------|----------|
-| `java` n'est pas reconnu | Installez un JDK et ajoutez son dossier `bin` au `PATH` (ou configurez `JAVA_HOME`), puis ouvrez un nouveau terminal. |
-| Version Java incorrecte | Vérifiez `java -version` et assurez-vous qu'elle correspond à `java.version` dans `backend/pom.xml`. |
-| Le port 8080 est déjà utilisé | Arrêtez l'application qui l'utilise, ou changez le port dans `backend/src/main/resources/application.properties` avec `server.port=XXXX`. |
-| `node` ou `npm` n'est pas reconnu | Installez Node.js depuis [nodejs.org](https://nodejs.org/) et redémarrez votre terminal. |
-| Le port 5173 est déjà utilisé | Vite choisira automatiquement un autre port (affiché dans le terminal). |
-| Échec de téléchargement Maven | Vérifiez votre connexion Internet et relancez la commande. |
-| Erreur `npm install` | Supprimez `node_modules/` et `package-lock.json`, puis relancez `npm install`. |
+| Fonctionnalité | Description |
+|----------------|-------------|
+| **Chiffrement BCrypt** | Les mots de passe sont hachés avec `BCryptPasswordEncoder` avant enregistrement en base. |
+| **Bean Validation** | Validation robuste (`@NotBlank`, `@Email`, `@Size`) avec renvoi précis des erreurs par champ au frontend. |
+| **JWT Access Token** | Token signé en HMAC-SHA256, expiration fixée à 15 minutes, transmis dans l'en-tête `Authorization: Bearer <token>`. |
+| **Refresh Token** | Token persistant UUID stocké dans la table PostgreSQL `refresh_tokens`, durée de validité 7 jours. |
+| **Spring Security 6+** | Sécurité sans état (Stateless session) avec filtre `JwtAuthenticationFilter` en amont. |
+| **Base de Données PostgreSQL** | Remplacement de H2 par PostgreSQL avec gestion automatique des tables via Hibernate (`ddl-auto=update`). |
+| **Gestion Globale des Erreurs** | `GlobalExceptionHandler` pour formater les erreurs HTTP 400, 401 et 500 en JSON propre. |
+| **React Context API** | `AuthContext` fournit l'état de l'utilisateur, les tokens et les méthodes d'action à toute l'application. |
+| **Protected Routes** | Composant `<ProtectedRoute>` protégeant l'accès au tableau de bord (`/`) avec redirection automatique. |
+| **Tableau de Bord Interactif** | Affiche le profil de l'utilisateur connecté, permet de tester la route protégée `/api/user/me`, de déclencher le rafraîchissement de token et de se déconnecter. |
